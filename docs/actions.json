@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "pathPattern": "/api/actions/hedge*",
+      "apiPath": "/api/actions/hedge*"
+    },
+    {
+      "pathPattern": "/**",
+      "apiPath": "/api/actions/hedge"
+    }
+  ]
+}

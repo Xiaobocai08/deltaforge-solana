@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DELTAFORGE — Solana Perps × Prediction Market Liquidation Shield Terminal</title>
+  <meta name="description" content="Institutional Solana terminal pairing Jupiter Perps & Pyth On-Chain Oracles with live Jupiter Prediction Markets for mathematically optimal cross-hedging, liquidation shielding, cascade stress testing, and atomic v0 Solana transactions / Blinks." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/terminal.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+            <path d="M32 8L54 48H10L32 8Z" stroke="#14F195" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M32 23L44 45H20L32 23Z" fill="#9945FF" fill-opacity="0.45" stroke="#38BDF8" stroke-width="3" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="brand-name">DELTAFORGE</span>
+        <span class="brand-sub">SOLANA MAINNET</span>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Terminal Modules">
+        <button class="nav-tab active" data-tab="hedger" role="tab" aria-selected="true">
+          Cross-Hedger <span class="kbd">1</span>
+        </button>
+        <button class="nav-tab" data-tab="scanner" role="tab" aria-selected="false">
+          Perps &amp; Funding <span class="kbd">2</span>
+        </button>
+        <button class="nav-tab" data-tab="stress" role="tab" aria-selected="false">
+          Cascade Stress Lab <span class="kbd">3</span>
+        </button>
+        <button class="nav-tab" data-tab="ticket" role="tab" aria-selected="false">
+          Atomic Ticket &amp; Blink <span class="kbd">4</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-refresh" class="btn btn-sm" title="Refresh all live Solana RPC, Pyth, Jupiter Perps &amp; Prediction feeds">
+          ↻ Sync Live
+        </button>
+        <button id="btn-wallet" class="btn btn-sm btn-violet">
+          Connect Phantom / Solflare
+        </button>
+      </div>
+    </div>
+
+    <div class="telemetry-strip">
+      <div class="telemetry-inner">
+        <div class="ticker-group">
+          <span class="ticker-item">
+            <span id="live-status-dot" class="live-dot warn"></span>
+            <span class="text-muted">SLOT</span>
+            <strong id="hdr-slot" class="mono text-mint">Connecting…</strong>
+          </span>
+          <span class="ticker-item">
+            <span class="text-muted">SOL/USD</span>
+            <strong id="hdr-sol" class="mono">—</strong>
+            <span id="hdr-sol-conf" class="text-dim mono"></span>
+          </span>
+          <span class="ticker-item">
+            <span class="text-muted">BTC/USD</span>
+            <strong id="hdr-btc" class="mono">—</strong>
+            <span id="hdr-btc-conf" class="text-dim mono"></span>
+          </span>
+          <span class="ticker-item">
+            <span class="text-muted">ETH/USD</span>
+            <strong id="hdr-eth" class="mono">—</strong>
+            <span id="hdr-eth-conf" class="text-dim mono"></span>
+          </span>
+          <span class="ticker-item">
+            <span class="text-muted">JUP PERPS 24H</span>
+            <strong id="hdr-jup-vol" class="mono text-cyan">—</strong>
+          </span>
+          <span class="ticker-item">
+            <span class="text-muted">PREDICTION MKTS</span>
+            <strong id="hdr-pred-count" class="mono text-violet">—</strong>
+          </span>
+        </div>
+
+        <div class="ticker-group">
+          <span id="hdr-sources" class="pill pill-cyan">Syncing Live Feeds…</span>
+          <span id="hdr-updated" class="mono text-dim" style="font-size:10.5px;">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <!-- ===================================================================
+         VIEW 1: EVENT-RISK PERP × PREDICTION CROSS-HEDGER & LIQUIDATION SHIELD
+         =================================================================== -->
+    <section id="view-hedger" class="view-panel active" aria-label="Cross-Hedger">
+      <div class="hedger-grid">
+        <!-- Left Sidebar Controls -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">1. Perp Position &amp; Live Shield Binding</span>
+            <span id="hedger-venue-badge" class="pill pill-mint">Jupiter Perps</span>
+          </div>
+          <div class="panel-body">
+            <div class="field-row" style="margin-bottom:10px;">
+              <div>
+                <label class="field-label" for="inp-market">
+                  <span>Perp Market</span>
+                  <span id="lbl-mark-px" class="mono text-mint">—</span>
+                </label>
+                <select id="inp-market" class="select"></select>
+              </div>
+              <div>
+                <div class="field-label"><span>Direction</span><span id="lbl-carry-apr" class="mono text-dim">—</span></div>
+                <div class="segmented">
+                  <button type="button" id="btn-side-long" class="seg-btn active-long">LONG</button>
+                  <button type="button" id="btn-side-short" class="seg-btn">SHORT</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inp-collateral">
+                <span>Collateral Margin (USDC)</span>
+                <span id="lbl-notional" class="mono text-cyan">Notional: —</span>
+              </label>
+              <input id="inp-collateral" class="input" type="number" min="100" max="500000" step="100" value="2000" />
+              <div class="chip-row" id="collateral-presets">
+                <button type="button" class="chip" data-col="1000">$1,000</button>
+                <button type="button" class="chip active" data-col="2000">$2,000</button>
+                <button type="button" class="chip" data-col="5000">$5,000</button>
+                <button type="button" class="chip" data-col="10000">$10,000</button>
+                <button type="button" class="chip" data-col="25000">$25,000</button>
+              </div>
+            </div>
+
+            <div class="field-row" style="margin-bottom:10px;">
+              <div>
+                <label class="field-label" for="inp-leverage">
+                  <span>Leverage</span>
+                  <strong id="lbl-leverage" class="mono text-amber">5.0×</strong>
+                </label>
+                <input id="inp-leverage" class="range" type="range" min="2" max="25" step="0.5" value="5" />
+              </div>
+              <div>
+                <label class="field-label" for="inp-horizon">
+                  <span>Hold Horizon</span>
+                  <strong id="lbl-horizon" class="mono text-cyan">14d</strong>
+                </label>
+                <input id="inp-horizon" class="range" type="range" min="1" max="30" step="1" value="14" />
+              </div>
+            </div>
+
+            <div class="field" style="border-top:1px solid var(--border); padding-top:10px;">
+              <div class="field-label">
+                <span>Live Jupiter Prediction Shield Contract</span>
+                <span id="lbl-pred-source" class="text-violet mono" style="font-size:10px;">Live</span>
+              </div>
+              <div class="chip-row" id="pred-filter-row" style="margin-bottom:7px;">
+                <button type="button" class="chip active" data-filter="matched">Matched Asset</button>
+                <button type="button" class="chip" data-filter="barrier">All Barriers</button>
+                <button type="button" class="chip" data-filter="macro">Fed / Macro</button>
+                <button type="button" class="chip" data-filter="all">Top Volume</button>
+              </div>
+              <div id="contract-list" class="contract-list">
+                <div class="text-muted" style="padding:10px;">Loading live Jupiter Prediction Markets…</div>
+              </div>
+            </div>
+
+            <div class="field" style="border-top:1px solid var(--border); padding-top:10px;">
+              <label class="field-label" for="inp-coverage">
+                <span>Target Liquidation Shield Coverage</span>
+                <strong id="lbl-coverage" class="mono text-mint">85%</strong>
+              </label>
+              <input id="inp-coverage" class="range" type="range" min="25" max="110" step="5" value="85" />
+            </div>
+
+            <div id="macro-shock-wrap" class="field" style="display:none;">
+              <label class="field-label" for="inp-macro-shock">
+                <span>Event Catalyst Jump Shock Beta</span>
+                <strong id="lbl-macro-shock" class="mono text-amber">-18%</strong>
+              </label>
+              <input id="inp-macro-shock" class="range" type="range" min="-35" max="35" step="1" value="-18" />
+            </div>
+
+            <div class="field-row" style="margin-top:12px;">
+              <button type="button" id="btn-send-ticket" class="btn btn-primary">
+                Atomic Ticket →
+              </button>
+              <button type="button" id="btn-add-stress-leg" class="btn">
+                + Stress Lab
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Quantitative Analytics & Payoff Curve -->
+        <div>
+          <div class="kpi-grid">
+            <div class="kpi-card highlight-mint">
+              <div class="kpi-label">
+                <span>Liquidation → Shielded Floor</span>
+                <span id="kpi-buffer-pill" class="pill pill-mint">—</span>
+              </div>
+              <div id="kpi-liq-shift" class="kpi-value">—</div>
+              <div id="kpi-liq-sub" class="kpi-sub">Pyth conf haircut &amp; carry included</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>Tail Ruin Probability (GBM)</span>
+                <span id="kpi-prob-pill" class="pill pill-cyan">—</span>
+              </div>
+              <div id="kpi-prob-shift" class="kpi-value">—</div>
+              <div id="kpi-prob-sub" class="kpi-sub">First-passage reflection model</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>Optimal Prediction Shield</span>
+                <span id="kpi-side-pill" class="pill pill-violet">—</span>
+              </div>
+              <div id="kpi-shield-shares" class="kpi-value">—</div>
+              <div id="kpi-shield-cost" class="kpi-sub">—</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>Shield Capital Efficiency</span>
+                <span id="kpi-delta-pill" class="pill pill-amber">—</span>
+              </div>
+              <div id="kpi-efficiency" class="kpi-value">—</div>
+              <div id="kpi-efficiency-sub" class="kpi-sub">vs 1.00× adding extra margin</div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="panel-header">
+              <span class="panel-title">Interactive Payoff Surface — Unhedged Perp vs Extra Margin vs Prediction Shield</span>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-swatch" style="background:#14f195;"></span>Shielded Portfolio</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f43f5e;"></span>Unhedged Perp</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>Extra Margin Baseline</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-wrap">
+                <canvas id="canvas-payoff"></canvas>
+                <div id="tooltip-payoff" class="chart-tooltip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="panel">
+              <div class="panel-header">
+                <span class="panel-title">Capital Efficiency Comparison</span>
+                <span class="pill pill-mint">Why Binary Shield Wins</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" style="font-size:11px;">
+                  <thead>
+                    <tr>
+                      <th style="padding:5px 6px;">Strategy</th>
+                      <th class="num" style="padding:5px 6px;">Capital</th>
+                      <th class="num" style="padding:5px 6px;">Ruin Px</th>
+                      <th class="num" style="padding:5px 6px;">Prob</th>
+                      <th class="num" style="padding:5px 6px;">At Trigger</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-comparison"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <span class="panel-title">Live Microstructure &amp; Binary Delta</span>
+                <span id="badge-contract-id" class="mono text-violet" style="font-size:11px;">—</span>
+              </div>
+              <div class="panel-body" id="microstructure-box">
+                <div class="text-muted">Syncing live microstructure…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 2: REAL-TIME SOLANA PERPS, PYTH ORACLE & FUNDING SCANNER
+         =================================================================== -->
+    <section id="view-scanner" class="view-panel" aria-label="Perps and Funding Scanner">
+      <div class="kpi-grid">
+        <div class="kpi-card highlight-mint">
+          <div class="kpi-label"><span>Jupiter Perps 24h Volume</span><span class="pill pill-mint">LIVE</span></div>
+          <div id="scan-jup-vol" class="kpi-value">—</div>
+          <div class="kpi-sub">SOL + WBTC + WETH on-chain JLP</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>JLP Available Liquidity</span><span class="pill pill-cyan">SOLANA</span></div>
+          <div id="scan-jup-liq" class="kpi-value">—</div>
+          <div class="kpi-sub">Combined long + short pool depth</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Avg Cross-Venue Funding</span><span class="pill pill-amber">APR</span></div>
+          <div id="scan-avg-funding" class="kpi-value">—</div>
+          <div class="kpi-sub">Hyperliquid + Binance blended</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Pyth On-Chain Oracle Slot</span><span class="pill pill-violet">PriceUpdateV2</span></div>
+          <div id="scan-pyth-slot" class="kpi-value">—</div>
+          <div id="scan-pyth-conf" class="kpi-sub">Decoded directly from Solana RPC</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-header">
+          <span class="panel-title">Live Solana Perps, Pyth On-Chain Confidence &amp; Cross-Venue Carry Scanner</span>
+          <span class="text-muted" style="font-size:11px;">Click any market to bind optimal prediction shield</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Market</th>
+                <th class="num">Mark / 24h</th>
+                <th class="num">Pyth On-Chain ±Conf</th>
+                <th class="num">Basis (bps)</th>
+                <th class="num">JLP Borrow APR (L/S)</th>
+                <th class="num">Pool Util (L/S)</th>
+                <th class="num">Perp Funding APR</th>
+                <th class="num">24h Volume</th>
+                <th class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-scanner"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="split-60-40">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Live Jupiter Prediction Markets — Hedgeable Barriers &amp; Catalysts</span>
+            <span id="scan-pred-badge" class="pill pill-violet">—</span>
+          </div>
+          <div class="table-wrap" style="max-height:270px; overflow-y:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Contract</th>
+                  <th>Type</th>
+                  <th class="num">YES Ask</th>
+                  <th class="num">NO Ask</th>
+                  <th class="num">Payout ×</th>
+                  <th class="num">Volume</th>
+                  <th class="num">Bind</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-pred-board"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Funding APR vs JLP Borrow APR</span>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background:#14f195;"></span>Funding APR</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>JLP Borrow</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap sm">
+              <canvas id="canvas-funding"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 3: INTERACTIVE LIQUIDATION CASCADE & MARGIN STRESS LAB
+         =================================================================== -->
+    <section id="view-stress" class="view-panel" aria-label="Cascade Stress Lab">
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-header">
+          <span class="panel-title">Live Solana Mainnet Wallet &amp; Jupiter Perps Inspector</span>
+          <div class="chip-row" style="margin:0;">
+            <button type="button" class="chip wallet-preset" data-wallet="5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9">Active Mainnet Wallet #1</button>
+            <button type="button" class="chip wallet-preset" data-wallet="2ojv9BAiHUrvsm9gxDe7fJSzbNZSJcxZvf8dqmWGHG8S">Active Mainnet Wallet #2</button>
+            <button type="button" id="btn-export-csv" class="btn btn-xs">Export Stress CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input id="inp-wallet-inspect" class="input" style="flex:1; min-width:290px;" placeholder="Enter any Solana Mainnet Base58 wallet address to inspect SOL, USDC &amp; live Jupiter Perps positions…" value="5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9" />
+            <button type="button" id="btn-inspect-wallet" class="btn btn-primary">Inspect On-Chain</button>
+          </div>
+          <div id="wallet-inspect-result" class="mono text-muted" style="margin-top:8px; font-size:11.5px;">
+            Ready — click “Inspect On-Chain” to query live Solana RPC SOL/USDC balances and Jupiter Perps positions.
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Unhedged Portfolio Equity</span><span id="stress-liq-badge" class="pill pill-rose">—</span></div>
+          <div id="stress-unhedged-eq" class="kpi-value">—</div>
+          <div id="stress-unhedged-pnl" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi-card highlight-mint">
+          <div class="kpi-label"><span>Shielded Portfolio Equity</span><span id="stress-rescued-badge" class="pill pill-mint">—</span></div>
+          <div id="stress-hedged-eq" class="kpi-value">—</div>
+          <div id="stress-hedged-pnl" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Net Drawdown Rescued</span><span class="pill pill-cyan">SHIELD ALPHA</span></div>
+          <div id="stress-saved-usd" class="kpi-value text-mint">—</div>
+          <div id="stress-shield-offset" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Active Cascade Shock</span><span class="pill pill-amber">STRESS</span></div>
+          <div id="stress-shock-readout" class="kpi-value text-amber">-15%</div>
+          <div id="stress-shock-sub" class="kpi-sub">3× Pyth Conf · 5× Funding</div>
+        </div>
+      </div>
+
+      <div class="split-60-40" style="margin-bottom:12px;">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Stress Shock Scenario Controls</span>
+            <div class="chip-row" style="margin:0;">
+              <button type="button" class="chip stress-preset" data-spot="-5" data-pyth="1.5" data-fund="2">Mild (-5%)</button>
+              <button type="button" class="chip stress-preset active" data-spot="-15" data-pyth="3" data-fund="5">Flash Cascade (-15%)</button>
+              <button type="button" class="chip stress-preset" data-spot="-30" data-pyth="8" data-fund="12">Black Swan (-30%)</button>
+              <button type="button" class="chip stress-preset" data-spot="25" data-pyth="4" data-fund="6">Short Squeeze (+25%)</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;">
+              <div>
+                <label class="field-label" for="inp-stress-spot">
+                  <span>Spot Wick Shock</span>
+                  <strong id="lbl-stress-spot" class="mono text-rose">-15%</strong>
+                </label>
+                <input id="inp-stress-spot" class="range" type="range" min="-40" max="40" step="1" value="-15" />
+              </div>
+              <div>
+                <label class="field-label" for="inp-stress-pyth">
+                  <span>Pyth Conf Widening</span>
+                  <strong id="lbl-stress-pyth" class="mono text-amber">3.0×</strong>
+                </label>
+                <input id="inp-stress-pyth" class="range" type="range" min="1" max="10" step="0.5" value="3" />
+              </div>
+              <div>
+                <label class="field-label" for="inp-stress-fund">
+                  <span>Funding / Borrow Spike</span>
+                  <strong id="lbl-stress-fund" class="mono text-cyan">5.0×</strong>
+                </label>
+                <input id="inp-stress-fund" class="range" type="range" min="1" max="15" step="1" value="5" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Per-Leg PnL: Unhedged vs Shielded</span>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background:#f43f5e;"></span>Unhedged</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#14f195;"></span>Shielded</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap sm" style="height:112px;">
+              <canvas id="canvas-stress"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Multi-Leg Solana Portfolio Stress Matrix (Live Market Entry Prices)</span>
+          <button type="button" id="btn-reset-portfolio" class="btn btn-xs">Reset Live 3-Leg Book</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Leg</th>
+                <th class="num">Collateral / Lev</th>
+                <th class="num">Live Entry → Shock</th>
+                <th class="num">Stressed Liq / ADL</th>
+                <th class="num">Unhedged PnL</th>
+                <th class="num">Prediction Shield</th>
+                <th class="num">Net Hedged PnL</th>
+                <th class="num">Status</th>
+                <th class="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-stress"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 4: ATOMIC SOLANA v0 TRANSACTION, RPC SIMULATOR & BLINK BUILDER
+         =================================================================== -->
+    <section id="view-ticket" class="view-panel" aria-label="Atomic Solana Ticket and Blink">
+      <div class="split-60-40">
+        <!-- Left: Tx Builder & Live Mainnet RPC Simulator -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Solana Mainnet v0 VersionedTransaction Builder &amp; Live RPC Simulator</span>
+            <span id="ticket-rpc-badge" class="pill pill-mint">Mainnet RPC</span>
+          </div>
+          <div class="panel-body">
+            <div class="two-col" style="margin-bottom:12px;">
+              <div style="background:var(--bg-0); border:1px solid var(--border); border-radius:8px; padding:10px;">
+                <div class="kpi-label"><span>LEG 1 · PERP POSITION</span><span class="pill pill-cyan">JUPITER PERPS</span></div>
+                <div id="tkt-leg1-title" class="mono" style="font-size:14px; font-weight:700; margin-bottom:4px;">—</div>
+                <div id="tkt-leg1-meta" class="mono text-muted" style="font-size:11px;">—</div>
+              </div>
+              <div style="background:var(--bg-0); border:1px solid rgba(20,241,149,0.3); border-radius:8px; padding:10px;">
+                <div class="kpi-label"><span>LEG 2 · PREDICTION SHIELD</span><span class="pill pill-mint">JUP PREDICTION</span></div>
+                <div id="tkt-leg2-title" class="mono" style="font-size:14px; font-weight:700; margin-bottom:4px;">—</div>
+                <div id="tkt-leg2-meta" class="mono text-muted" style="font-size:11px;">—</div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom:12px;">
+              <div>
+                <label class="field-label" for="inp-priority-tier">
+                  <span>Priority Fee (Live RPC)</span>
+                  <span id="lbl-prio-micro" class="mono text-mint">—</span>
+                </label>
+                <select id="inp-priority-tier" class="select">
+                  <option value="eco">Eco (p25)</option>
+                  <option value="standard">Standard (p50)</option>
+                  <option value="fast" selected>Fast (p75)</option>
+                  <option value="turbo">Turbo (p95)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="inp-jito-tip">
+                  <span>Jito Bundle Tip</span>
+                  <span id="lbl-jito-usd" class="mono text-cyan">—</span>
+                </label>
+                <select id="inp-jito-tip" class="select">
+                  <option value="0">0 lamports (Standard RPC)</option>
+                  <option value="10000" selected>10,000 lamports (0.00001 SOL)</option>
+                  <option value="50000">50,000 lamports (0.00005 SOL)</option>
+                  <option value="100000">100,000 lamports (0.0001 SOL)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="inp-slippage">
+                  <span>Slippage</span>
+                  <span id="lbl-net-fee" class="mono text-amber">—</span>
+                </label>
+                <select id="inp-slippage" class="select">
+                  <option value="10">10 bps (0.10%)</option>
+                  <option value="25" selected>25 bps (0.25%)</option>
+                  <option value="50">50 bps (0.50%)</option>
+                  <option value="100">100 bps (1.00%)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inp-fee-payer">
+                <span>Fee Payer Public Key (Wallet or Read-Only Mainnet Simulation Account)</span>
+                <span id="lbl-blockhash" class="mono text-dim">Blockhash: —</span>
+              </label>
+              <input id="inp-fee-payer" class="input" value="5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9" />
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <button type="button" id="btn-simulate-tx" class="btn btn-primary">
+                ▶ Build &amp; Simulate on Solana Mainnet RPC
+              </button>
+              <button type="button" id="btn-sign-wallet" class="btn btn-violet">
+                Sign &amp; Send (Phantom / Solflare)
+              </button>
+              <button type="button" id="btn-copy-b64" class="btn">
+                Copy Wire Base64
+              </button>
+              <button type="button" id="btn-export-json" class="btn">
+                Download Risk Report (JSON)
+              </button>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <span class="panel-title">Mainnet RPC Simulation Output &amp; Program Logs</span>
+              <span id="sim-status-badge" class="pill">Ready to Simulate</span>
+            </div>
+            <div id="sim-log-box" class="log-box">Click “Build &amp; Simulate on Solana Mainnet RPC” to compile a real v0 VersionedTransaction (ComputeBudget + SPL Memo atomic cross-hedge receipt) with the latest Solana Mainnet blockhash and execute live RPC simulation.</div>
+          </div>
+        </div>
+
+        <!-- Right: Solana Actions (Blink) Card & Payload Inspector -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Shareable Solana Action (Blink) Preview</span>
+              <span class="pill pill-violet">actions.json Spec</span>
+            </div>
+            <div class="panel-body">
+              <div class="blink-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                  <span class="pill pill-mint">⚡ SOLANA BLINK</span>
+                  <span class="mono text-dim" style="font-size:10.5px;">deltaforge / v0 tx</span>
+                </div>
+                <div id="blink-title" style="font-size:14px; font-weight:700; margin-bottom:6px;">—</div>
+                <div id="blink-desc" class="text-muted" style="font-size:11.5px; margin-bottom:12px;">—</div>
+                <div class="field-row" style="margin-bottom:10px;">
+                  <button type="button" id="blink-btn-50" class="btn btn-sm">50% Shield</button>
+                  <button type="button" id="blink-btn-100" class="btn btn-sm btn-primary">100% Shield</button>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" id="btn-copy-blink" class="btn btn-xs">Copy solana-action: URI</button>
+                  <a id="link-dial-to" class="btn btn-xs" href="https://dial.to/" target="_blank" rel="noopener">Open in Dial.to ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Compiled v0 Instruction Payload &amp; Wire Summary</span>
+              <span id="wire-byte-badge" class="mono text-cyan" style="font-size:11px;">—</span>
+            </div>
+            <div class="panel-body">
+              <div id="wire-summary-box" class="log-box" style="max-height:230px;">Waiting for ticket build…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-bar">
+    <div>
+      <strong>DELTAFORGE</strong> · Built fresh for the Solana Perps &amp; Prediction Markets Hackathon (Dec 2026) · 100% Live Mainnet Data (Pyth On-Chain PriceUpdateV2 · Jupiter Perps · Jupiter Prediction Markets · Hyperliquid · Binance · Solana RPC)
+    </div>
+    <div class="mono">
+      Zero Mock Data · Open Source MIT · Non-Custodial Client-Side v0 Transaction Builder
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

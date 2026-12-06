@@ -1,0 +1,27 @@
+{
+  "name": "deltaforge-solana",
+  "version": "1.0.0",
+  "description": "DELTAFORGE — Solana Perps × Prediction Market Cross-Hedging, Liquidation Shield & Atomic Blink Terminal",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/run-tests.mjs",
+    "test:live": "LIVE_API_TESTS=1 node tests/run-tests.mjs",
+    "audit": "node scripts/browser-audit.mjs"
+  },
+  "keywords": [
+    "solana",
+    "perps",
+    "prediction-markets",
+    "jupiter",
+    "pyth",
+    "hedging",
+    "liquidation-shield",
+    "blinks",
+    "defi"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
